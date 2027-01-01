@@ -31,6 +31,10 @@ var (
 func testClient(tb testing.TB) (*kms.KeyManagementClient, context.Context) {
 	tb.Helper()
 
+	if os.Getenv("GOOGLE_APPLICATION_CREDENTIALS") == "" {
+		tb.Skip("missing $GOOGLE_APPLICATION_CREDENTIALS")
+	}
+
 	ctx := context.Background()
 	client, err := kms.NewKeyManagementClient(ctx)
 	if err != nil {

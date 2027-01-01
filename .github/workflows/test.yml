@@ -27,6 +27,10 @@ on:
 
 jobs:
   test:
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
     runs-on: 'ubuntu-latest'
 
     steps:
@@ -37,8 +41,10 @@ jobs:
           go-version-file: 'go.mod'
 
       - uses: 'google-github-actions/auth@6fc4af4b145ae7821d527454aa9bd537d1f2dc5f' # ratchet:google-github-actions/auth@v2
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         with:
-          credentials_json: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
+          workload_identity_provider: 'projects/1001334519421/locations/global/workloadIdentityPools/github-actions/providers/sethvargo-go-gcpkms'
+          service_account: 'github-actions@sethvargo-gcpkms-test.iam.gserviceaccount.com'
 
       - name: 'Test'
         env:
