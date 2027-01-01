@@ -40,8 +40,6 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
-      # GitHub doesn't issue identity tokens to pull requests from forks, so the
-      # tests that need Google Cloud skip themselves there.
       - uses: 'google-github-actions/auth@6fc4af4b145ae7821d527454aa9bd537d1f2dc5f' # ratchet:google-github-actions/auth@v2
         continue-on-error: ${{ github.event_name == 'pull_request' }}
         with:
