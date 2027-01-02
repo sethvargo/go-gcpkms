@@ -24,9 +24,10 @@ import (
 )
 
 var (
-	testDecrypterKey   string
-	testSignerKey      string
-	testMLDSASignerKey string
+	testDecrypterKey    string
+	testDecapsulatorKey string
+	testSignerKey       string
+	testMLDSASignerKey  string
 )
 
 func testClient(tb testing.TB) (*kms.KeyManagementClient, context.Context) {
@@ -46,6 +47,7 @@ func testClient(tb testing.TB) (*kms.KeyManagementClient, context.Context) {
 
 func TestMain(m *testing.M) {
 	setFromEnv(&testDecrypterKey, "TEST_DECRYPTER_KEY")
+	setFromEnv(&testDecapsulatorKey, "TEST_DECAPSULATOR_KEY")
 	setFromEnv(&testSignerKey, "TEST_SIGNER_KEY")
 	setFromEnv(&testMLDSASignerKey, "TEST_MLDSA_SIGNER_KEY")
 
