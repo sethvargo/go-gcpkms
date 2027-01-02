@@ -84,8 +84,9 @@ func (d *Decapsulator) Encapsulator() crypto.Encapsulator {
 	return d.encapsulator
 }
 
-// Decapsulate calls KMS to get the shared key from the given ciphertext. An
-// invalid ciphertext of the right length returns a different key, not an error.
+// Decapsulate calls KMS to get the shared key from the given ciphertext. If the
+// ciphertext has the right length but is invalid, KMS returns a different key,
+// not an error.
 func (d *Decapsulator) Decapsulate(ciphertext []byte) ([]byte, error) {
 	resp, err := d.client.Decapsulate(d.ctx, &kmspb.DecapsulateRequest{
 		Name:       d.keyID,
