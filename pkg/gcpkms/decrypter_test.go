@@ -15,7 +15,6 @@
 package gcpkms
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha512"
@@ -78,11 +77,13 @@ func TestDecrypter_WithContext(t *testing.T) {
 	t.Parallel()
 
 	d := new(Decrypter)
-	ctx := context.Background()
-	d = d.WithContext(ctx)
+	ctx := t.Context()
 
-	if ctx != d.ctx {
-		t.Fatalf("expected %#v to be %#v", ctx, d.ctx)
+	if got, want := d.WithContext(ctx).ctx, ctx; got != want {
+		t.Errorf("expected %v to be %v", got, want)
+	}
+	if d.ctx != nil {
+		t.Errorf("expected %v to be nil", d.ctx)
 	}
 }
 

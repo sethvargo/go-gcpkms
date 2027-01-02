@@ -20,7 +20,6 @@ import (
 	"crypto/mldsa"
 	"fmt"
 	"io"
-	"sync"
 
 	kms "cloud.google.com/go/kms/apiv1"
 	"cloud.google.com/go/kms/apiv1/kmspb"
@@ -31,9 +30,7 @@ var _ crypto.Signer = (*Signer)(nil)
 
 // Signer implements crypto.Signer for Google Cloud KMS keys.
 type Signer struct {
-	ctx     context.Context
-	ctxLock sync.RWMutex
-
+	ctx       context.Context
 	client    *kms.KeyManagementClient
 	keyID     string
 	publicKey crypto.PublicKey
@@ -87,6 +84,7 @@ func NewSigner(ctx context.Context, client *kms.KeyManagementClient, keyID strin
 	}
 
 	return &Signer{
+		ctx:       context.Background(),
 		client:    client,
 		keyID:     keyID,
 		publicKey: publicKey,
@@ -105,15 +103,12 @@ func (s *Signer) DigestAlgorithm() crypto.Hash {
 	return s.digestAlg
 }
 
-// WithContext adds the given context to the signer. Normally this would be
-// passed as the first argument to Sign, but the current interface does not
-// accept a context.
+// WithContext returns a copy of the signer that calls KMS with the given
+// context. The default is context.Background.
 func (s *Signer) WithContext(ctx context.Context) *Signer {
-	s.ctxLock.Lock()
-	defer s.ctxLock.Unlock()
-
-	s.ctx = ctx
-	return s
+	c := *s
+	c.ctx = ctx
+	return &c
 }
 
 // Sign signs the given digest. It doesn't use the io.Reader. For RSA and EC
@@ -122,8 +117,6 @@ func (s *Signer) WithContext(ctx context.Context) *Signer {
 // For ML-DSA keys, pass the message instead of a digest. Sign returns an error
 // if the message is empty or too large for KMS, or if opts has a context string.
 func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
-	ctx := s.context()
-
 	// Make sure the opts and digest length are correct
 	if opts != nil && opts.HashFunc() != s.digestAlg {
 		return nil, fmt.Errorf("digest algorithm is %d, want %d", opts.HashFunc(), s.digestAlg)
@@ -148,7 +141,7 @@ func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byt
 		dig = &kmspb.Digest{Digest: &kmspb.Digest_Sha512{Sha512: digest}}
 	}
 
-	resp, err := s.client.AsymmetricSign(ctx, &kmspb.AsymmetricSignRequest{
+	resp, err := s.client.AsymmetricSign(s.ctx, &kmspb.AsymmetricSignRequest{
 		Name:   s.keyID,
 		Digest: dig,
 		Data:   data,
@@ -158,17 +151,4 @@ func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byt
 	}
 
 	return resp.Signature, nil
-}
-
-// context returns the context for this signer or
-func (s *Signer) context() context.Context {
-	s.ctxLock.RLock()
-	defer s.ctxLock.RUnlock()
-
-	ctx := s.ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	return ctx
 }
