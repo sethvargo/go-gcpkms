@@ -16,6 +16,8 @@ package gcpkms
 
 import (
 	"context"
+	"crypto"
+	"crypto/mldsa"
 	"crypto/sha512"
 	"strings"
 	"testing"
@@ -118,4 +120,31 @@ func TestSigner_Sign(t *testing.T) {
 	if len(sig) < 10 {
 		t.Errorf("invalid signature: %s", sig)
 	}
+
+	t.Run("mldsa", func(t *testing.T) {
+		t.Parallel()
+
+		signer, err := NewSigner(ctx, client, testMLDSASignerKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		sig, err := signer.Sign(nil, []byte(msg), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := mldsa.Verify(signer.Public().(*mldsa.PublicKey), []byte(msg), sig, nil); err != nil {
+			t.Error(err)
+		}
+
+		_, err = signer.Sign(nil, dig[:], crypto.SHA512)
+		if want := "digest algorithm"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("expected %v to contain %q", err, want)
+		}
+
+		_, err = signer.Sign(nil, []byte(msg), &mldsa.Options{Context: "context"})
+		if want := "context strings"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("expected %v to contain %q", err, want)
+		}
+	})
 }

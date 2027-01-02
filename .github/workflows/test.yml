@@ -53,6 +53,7 @@ jobs:
         env:
           TEST_DECRYPTER_KEY: 'projects/sethvargo-gcpkms-test/locations/global/keyRings/test-keyring/cryptoKeys/decrypter/cryptoKeyVersions/1'
           TEST_SIGNER_KEY: 'projects/sethvargo-gcpkms-test/locations/global/keyRings/test-keyring/cryptoKeys/signer/cryptoKeyVersions/1'
+          TEST_MLDSA_SIGNER_KEY: 'projects/sethvargo-gcpkms-test/locations/global/keyRings/test-keyring/cryptoKeys/signer-mldsa/cryptoKeyVersions/1'
         run: |-
           go test \
             -count=1 \

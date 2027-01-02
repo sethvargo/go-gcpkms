@@ -17,6 +17,7 @@ package gcpkms
 import (
 	"context"
 	"crypto"
+	"crypto/mldsa"
 	"fmt"
 	"io"
 	"sync"
@@ -48,7 +49,8 @@ func NewSigner(ctx context.Context, client *kms.KeyManagementClient, keyID strin
 
 	// Get the public key
 	pk, err := client.GetPublicKey(ctx, &kmspb.GetPublicKeyRequest{
-		Name: keyID,
+		Name:            keyID,
+		PublicKeyFormat: kmspb.PublicKey_PEM,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch public key: %w", err)
@@ -70,12 +72,16 @@ func NewSigner(ctx context.Context, client *kms.KeyManagementClient, keyID strin
 	case kmspb.CryptoKeyVersion_RSA_SIGN_PSS_4096_SHA512,
 		kmspb.CryptoKeyVersion_RSA_SIGN_PKCS1_4096_SHA512:
 		digestAlg = crypto.SHA512
+	case kmspb.CryptoKeyVersion_PQ_SIGN_ML_DSA_44,
+		kmspb.CryptoKeyVersion_PQ_SIGN_ML_DSA_65,
+		kmspb.CryptoKeyVersion_PQ_SIGN_ML_DSA_87:
+		digestAlg = 0
 	default:
 		return nil, fmt.Errorf("unknown signing algorithm %s", pk.Algorithm.String())
 	}
 
 	// Parse the public key
-	publicKey, err := parsePublicKey([]byte(pk.Pem))
+	publicKey, err := parsePublicKey(pk.GetPublicKey().GetData())
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse public key: %w", err)
 	}
@@ -93,7 +99,8 @@ func (s *Signer) Public() crypto.PublicKey {
 	return s.publicKey
 }
 
-// DigestAlgorithm returns the hash algorithm used for computing the digest.
+// DigestAlgorithm returns the hash algorithm for the digest, or 0 for ML-DSA
+// keys.
 func (s *Signer) DigestAlgorithm() crypto.Hash {
 	return s.digestAlg
 }
@@ -109,8 +116,11 @@ func (s *Signer) WithContext(ctx context.Context) *Signer {
 	return s
 }
 
-// Sign signs the given digest. Both the io.Reader and crypto.SignerOpts are
-// unused.
+// Sign signs the given digest. It doesn't use the io.Reader. For RSA and EC
+// keys, it only checks the hash in opts.
+//
+// For ML-DSA keys, pass the message instead of a digest. Sign returns an error
+// if the message is empty or too large for KMS, or if opts has a context string.
 func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
 	ctx := s.context()
 
@@ -118,13 +128,18 @@ func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byt
 	if opts != nil && opts.HashFunc() != s.digestAlg {
 		return nil, fmt.Errorf("digest algorithm is %d, want %d", opts.HashFunc(), s.digestAlg)
 	}
-	if len(digest) != s.digestAlg.Size() {
+	if s.digestAlg != 0 && len(digest) != s.digestAlg.Size() {
 		return nil, fmt.Errorf("digest length is %d, want %d", len(digest), s.digestAlg.Size())
 	}
+	if o, ok := opts.(*mldsa.Options); ok && o != nil && o.Context != "" {
+		return nil, fmt.Errorf("ML-DSA context strings are not supported")
+	}
 
-	// Set the correct digest based on the key's digest algorithm
 	var dig *kmspb.Digest
+	var data []byte
 	switch s.digestAlg {
+	case 0:
+		data = digest
 	case crypto.SHA256:
 		dig = &kmspb.Digest{Digest: &kmspb.Digest_Sha256{Sha256: digest}}
 	case crypto.SHA384:
@@ -133,10 +148,10 @@ func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byt
 		dig = &kmspb.Digest{Digest: &kmspb.Digest_Sha512{Sha512: digest}}
 	}
 
-	// Sign the digest
 	resp, err := s.client.AsymmetricSign(ctx, &kmspb.AsymmetricSignRequest{
 		Name:   s.keyID,
 		Digest: dig,
+		Data:   data,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign: %w", err)
