@@ -25,6 +25,9 @@ on:
       - 'main'
   workflow_dispatch:
 
+permissions:
+  contents: 'read'
+
 jobs:
   test:
     permissions:
@@ -34,14 +37,14 @@ jobs:
     runs-on: 'ubuntu-latest'
 
     steps:
-      - uses: 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683' # ratchet:actions/checkout@v4
+      - uses: 'actions/checkout@v7.0.1'
 
-      - uses: 'actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34' # ratchet:actions/setup-go@v5
+      - uses: 'actions/setup-go@v7.1.0'
         with:
           go-version-file: 'go.mod'
 
-      - uses: 'google-github-actions/auth@6fc4af4b145ae7821d527454aa9bd537d1f2dc5f' # ratchet:google-github-actions/auth@v2
-        continue-on-error: ${{ github.event_name == 'pull_request' }}
+      - uses: 'google-github-actions/auth@v3.1.0'
+        continue-on-error: "${{ github.event_name == 'pull_request' }}"
         with:
           workload_identity_provider: 'projects/1001334519421/locations/global/workloadIdentityPools/github-actions/providers/sethvargo-go-gcpkms'
           service_account: 'github-actions@sethvargo-gcpkms-test.iam.gserviceaccount.com'
