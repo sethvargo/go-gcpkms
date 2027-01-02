@@ -16,6 +16,7 @@ package gcpkms
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
 
@@ -63,20 +64,6 @@ func TestNewDecapsulator(t *testing.T) {
 	}
 }
 
-func TestDecapsulator_WithContext(t *testing.T) {
-	t.Parallel()
-
-	ctx := t.Context()
-	d := new(Decapsulator)
-
-	if got, want := d.WithContext(ctx).ctx, ctx; got != want {
-		t.Errorf("expected %v to be %v", got, want)
-	}
-	if d.ctx != nil {
-		t.Errorf("expected %v to be nil", d.ctx)
-	}
-}
-
 func TestDecapsulator_Decapsulate(t *testing.T) {
 	t.Parallel()
 
@@ -87,6 +74,12 @@ func TestDecapsulator_Decapsulate(t *testing.T) {
 	}
 
 	want, ciphertext := decapsulator.Encapsulator().Encapsulate()
+
+	canceledCtx, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := decapsulator.WithContext(canceledCtx).Decapsulate(ciphertext); err == nil {
+		t.Error("expected error from canceled context")
+	}
 
 	got, err := decapsulator.Decapsulate(ciphertext)
 	if err != nil {
