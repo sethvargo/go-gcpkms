@@ -19,7 +19,6 @@ import (
 	"crypto"
 	"fmt"
 	"io"
-	"sync"
 
 	kms "cloud.google.com/go/kms/apiv1"
 	"cloud.google.com/go/kms/apiv1/kmspb"
@@ -30,9 +29,7 @@ var _ crypto.Decrypter = (*Decrypter)(nil)
 
 // Decrypter implements crypto.Decrypter for Google Cloud KMS keys.
 type Decrypter struct {
-	ctx     context.Context
-	ctxLock sync.RWMutex
-
+	ctx          context.Context
 	client       *kms.KeyManagementClient
 	keyID        string
 	keyAlgorithm kmspb.CryptoKeyVersion_CryptoKeyVersionAlgorithm
@@ -71,6 +68,7 @@ func NewDecrypter(ctx context.Context, client *kms.KeyManagementClient, keyID st
 	}
 
 	return &Decrypter{
+		ctx:          context.Background(),
 		client:       client,
 		keyID:        keyID,
 		keyAlgorithm: pk.Algorithm,
@@ -78,15 +76,12 @@ func NewDecrypter(ctx context.Context, client *kms.KeyManagementClient, keyID st
 	}, nil
 }
 
-// WithContext adds the given context to the decrypter. Normally this would be
-// passed as the first argument to Decrypt, but the current interface does not
-// accept a context.
+// WithContext returns a copy of the decrypter that calls KMS with the given
+// context. The default is context.Background.
 func (d *Decrypter) WithContext(ctx context.Context) *Decrypter {
-	d.ctxLock.Lock()
-	defer d.ctxLock.Unlock()
-
-	d.ctx = ctx
-	return d
+	c := *d
+	c.ctx = ctx
+	return &c
 }
 
 // Public returns the public key for the decrypter.
@@ -96,8 +91,7 @@ func (d *Decrypter) Public() crypto.PublicKey {
 
 // Decrypt decrypts the given message.
 func (d *Decrypter) Decrypt(_ io.Reader, msg []byte, _ crypto.DecrypterOpts) ([]byte, error) {
-	ctx := d.context()
-	resp, err := d.client.AsymmetricDecrypt(ctx, &kmspb.AsymmetricDecryptRequest{
+	resp, err := d.client.AsymmetricDecrypt(d.ctx, &kmspb.AsymmetricDecryptRequest{
 		Name:       d.keyID,
 		Ciphertext: msg,
 	})
@@ -105,17 +99,4 @@ func (d *Decrypter) Decrypt(_ io.Reader, msg []byte, _ crypto.DecrypterOpts) ([]
 		return nil, fmt.Errorf("failed to decrypt ciphertext: %w", err)
 	}
 	return resp.Plaintext, nil
-}
-
-// context returns the context for this decrypter.
-func (d *Decrypter) context() context.Context {
-	d.ctxLock.RLock()
-	defer d.ctxLock.RUnlock()
-
-	ctx := d.ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	return ctx
 }

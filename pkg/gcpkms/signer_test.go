@@ -15,7 +15,6 @@
 package gcpkms
 
 import (
-	"context"
 	"crypto"
 	"crypto/mldsa"
 	"crypto/sha512"
@@ -78,11 +77,13 @@ func TestSigner_WithContext(t *testing.T) {
 	t.Parallel()
 
 	s := new(Signer)
-	ctx := context.Background()
-	s = s.WithContext(ctx)
+	ctx := t.Context()
 
-	if ctx != s.ctx {
-		t.Fatalf("expected %#v to be %#v", ctx, s.ctx)
+	if got, want := s.WithContext(ctx).ctx, ctx; got != want {
+		t.Errorf("expected %v to be %v", got, want)
+	}
+	if s.ctx != nil {
+		t.Errorf("expected %v to be nil", s.ctx)
 	}
 }
 
