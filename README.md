@@ -3,7 +3,8 @@
 [![GoDoc](https://img.shields.io/badge/go-documentation-blue.svg?style=flat-square)][godoc]
 
 This package wraps the [Google Cloud KMS][cloud-kms] Go library to implement
-Go's [crypto.Decrypter][crypto.decrypter] and [crypto.Signer][crypto.signer]
+Go's [crypto.Decapsulator][crypto.decapsulator],
+[crypto.Decrypter][crypto.decrypter], and [crypto.Signer][crypto.signer]
 interfaces. It only works with Google Cloud KMS asymmetric keys.
 
 ## Usage
@@ -41,6 +42,7 @@ For ML-DSA keys, pass the message to `Sign` instead of a digest.
 For more examples, please see the [package godoc][godoc].
 
 [cloud-kms]: https://cloud.google.com/kms
+[crypto.decapsulator]: https://golang.org/pkg/crypto/#Decapsulator
 [crypto.decrypter]: https://golang.org/pkg/crypto/#Decrypter
 [crypto.signer]: https://golang.org/pkg/crypto/#Signer
 [godoc]: https://pkg.go.dev/mod/github.com/sethvargo/go-gcpkms

@@ -13,7 +13,7 @@
 // limitations under the License.
 
 // Package gcpkms wraps the Google Cloud KMS Go library to implement Go's
-// crypto.Decrypter crypto.Signer interfaces.
+// crypto.Decapsulator, crypto.Decrypter, and crypto.Signer interfaces.
 package gcpkms
 
 import (
