@@ -118,8 +118,8 @@ func (s *Signer) WithContext(ctx context.Context) *Signer {
 
 // Sign signs the given digest. The io.Reader is unused.
 //
-// For ML-DSA keys, pass the message instead of a digest. KMS limits the size of
-// the message and doesn't support context strings.
+// For ML-DSA keys, pass the message instead of a digest. Sign returns an error
+// if the message is empty or too large for KMS, or if opts has a context string.
 func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
 	ctx := s.context()
 
@@ -131,24 +131,28 @@ func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byt
 		return nil, fmt.Errorf("digest length is %d, want %d", len(digest), s.digestAlg.Size())
 	}
 	if o, ok := opts.(*mldsa.Options); ok && o != nil && o.Context != "" {
-		return nil, fmt.Errorf("kms does not support ML-DSA context strings")
+		return nil, fmt.Errorf("ML-DSA context strings are not supported")
 	}
 
 	// Set the correct digest based on the key's digest algorithm
-	req := &kmspb.AsymmetricSignRequest{Name: s.keyID}
+	var dig *kmspb.Digest
+	var data []byte
 	switch s.digestAlg {
+	case 0:
+		data = digest
 	case crypto.SHA256:
-		req.Digest = &kmspb.Digest{Digest: &kmspb.Digest_Sha256{Sha256: digest}}
+		dig = &kmspb.Digest{Digest: &kmspb.Digest_Sha256{Sha256: digest}}
 	case crypto.SHA384:
-		req.Digest = &kmspb.Digest{Digest: &kmspb.Digest_Sha384{Sha384: digest}}
+		dig = &kmspb.Digest{Digest: &kmspb.Digest_Sha384{Sha384: digest}}
 	case crypto.SHA512:
-		req.Digest = &kmspb.Digest{Digest: &kmspb.Digest_Sha512{Sha512: digest}}
-	default:
-		req.Data = digest
+		dig = &kmspb.Digest{Digest: &kmspb.Digest_Sha512{Sha512: digest}}
 	}
 
-	// Sign the digest
-	resp, err := s.client.AsymmetricSign(ctx, req)
+	resp, err := s.client.AsymmetricSign(ctx, &kmspb.AsymmetricSignRequest{
+		Name:   s.keyID,
+		Digest: dig,
+		Data:   data,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign: %w", err)
 	}
