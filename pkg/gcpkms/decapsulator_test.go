@@ -67,10 +67,13 @@ func TestDecapsulator_WithContext(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	d := new(Decapsulator).WithContext(ctx)
+	d := new(Decapsulator)
 
-	if got, want := d.ctx, ctx; got != want {
+	if got, want := d.WithContext(ctx).ctx, ctx; got != want {
 		t.Errorf("expected %v to be %v", got, want)
+	}
+	if d.ctx != nil {
+		t.Errorf("expected %v to be nil", d.ctx)
 	}
 }
 
