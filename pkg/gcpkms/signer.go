@@ -99,8 +99,8 @@ func (s *Signer) Public() crypto.PublicKey {
 	return s.publicKey
 }
 
-// DigestAlgorithm returns the hash algorithm used for computing the digest, or 0
-// for ML-DSA keys.
+// DigestAlgorithm returns the hash algorithm for the digest, or 0 for ML-DSA
+// keys.
 func (s *Signer) DigestAlgorithm() crypto.Hash {
 	return s.digestAlg
 }
@@ -116,8 +116,8 @@ func (s *Signer) WithContext(ctx context.Context) *Signer {
 	return s
 }
 
-// Sign signs the given digest. The io.Reader is unused. For RSA and EC keys,
-// Sign only checks the hash in opts.
+// Sign signs the given digest. It doesn't use the io.Reader. For RSA and EC
+// keys, it only checks the hash in opts.
 //
 // For ML-DSA keys, pass the message instead of a digest. Sign returns an error
 // if the message is empty or too large for KMS, or if opts has a context string.
