@@ -15,9 +15,7 @@
 package gcpkms
 
 import (
-	"bytes"
 	"context"
-	"crypto"
 	"crypto/mldsa"
 	"crypto/sha512"
 	"strings"
@@ -130,114 +128,17 @@ func TestSigner_Sign(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got, want := signer.DigestAlgorithm(), crypto.Hash(0); got != want {
-			t.Errorf("expected %d to be %d", got, want)
-		}
-
-		pub, ok := signer.Public().(*mldsa.PublicKey)
-		if !ok {
-			t.Fatalf("expected %T to be *mldsa.PublicKey", signer.Public())
-		}
-
-		// KMS rejects raw messages this large, so the test fails if Sign sends one.
-		msg := bytes.Repeat([]byte("a"), 128*1024)
-		opts := &mldsa.Options{
-			Context: "my context",
-		}
-
-		sig, err := signer.Sign(nil, msg, opts)
+		sig, err := signer.Sign(nil, []byte(msg), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := mldsa.Verify(pub, msg, sig, opts); err != nil {
+		if err := mldsa.Verify(signer.Public().(*mldsa.PublicKey), []byte(msg), sig, nil); err != nil {
 			t.Error(err)
 		}
+
+		_, err = signer.Sign(nil, []byte(msg), &mldsa.Options{Context: "context"})
+		if want := "context strings"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("expected %v to contain %q", err, want)
+		}
 	})
-}
-
-func TestMLDSAMu(t *testing.T) {
-	t.Parallel()
-
-	priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
-	if err != nil {
-		t.Fatal(err)
-	}
-	pub := priv.PublicKey()
-
-	cases := []struct {
-		name    string
-		msg     []byte
-		opts    crypto.SignerOpts
-		wantErr string
-	}{
-		{
-			name: "nil_opts",
-			msg:  []byte("my message"),
-		},
-		{
-			name: "empty_message",
-		},
-		{
-			name: "context",
-			msg:  []byte("my message"),
-			opts: &mldsa.Options{
-				Context: "my context",
-			},
-		},
-		{
-			name: "context_too_long",
-			msg:  []byte("my message"),
-			opts: &mldsa.Options{
-				Context: strings.Repeat("a", 256),
-			},
-			wantErr: "context length is 256",
-		},
-		{
-			name:    "wrong_hash",
-			msg:     make([]byte, crypto.SHA512.Size()),
-			opts:    crypto.SHA512,
-			wantErr: "digest algorithm is",
-		},
-		{
-			name:    "precomputed_wrong_length",
-			msg:     []byte("my message"),
-			opts:    crypto.MLDSAMu,
-			wantErr: "digest length is 10",
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			mu, err := mldsaMu(pub, tc.msg, tc.opts)
-			if tc.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
-					t.Errorf("expected %v to contain %q", err, tc.wantErr)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			sig, err := priv.Sign(nil, mu, crypto.MLDSAMu)
-			if err != nil {
-				t.Fatal(err)
-			}
-			opts, _ := tc.opts.(*mldsa.Options)
-			if err := mldsa.Verify(pub, tc.msg, sig, opts); err != nil {
-				t.Error(err)
-			}
-
-			// mldsaMu must return a precomputed message representative unchanged.
-			got, err := mldsaMu(pub, mu, crypto.MLDSAMu)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(got, mu) {
-				t.Errorf("expected %x to be %x", got, mu)
-			}
-		})
-	}
 }
