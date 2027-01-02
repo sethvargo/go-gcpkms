@@ -116,7 +116,8 @@ func (s *Signer) WithContext(ctx context.Context) *Signer {
 	return s
 }
 
-// Sign signs the given digest. The io.Reader is unused.
+// Sign signs the given digest. The io.Reader is unused. For RSA and EC keys,
+// Sign only checks the hash in opts.
 //
 // For ML-DSA keys, pass the message instead of a digest. Sign returns an error
 // if the message is empty or too large for KMS, or if opts has a context string.
@@ -134,7 +135,6 @@ func (s *Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]byt
 		return nil, fmt.Errorf("ML-DSA context strings are not supported")
 	}
 
-	// Set the correct digest based on the key's digest algorithm
 	var dig *kmspb.Digest
 	var data []byte
 	switch s.digestAlg {
