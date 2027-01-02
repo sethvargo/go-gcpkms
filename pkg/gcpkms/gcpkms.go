@@ -20,6 +20,7 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
@@ -45,6 +46,8 @@ func parsePublicKey(p []byte) (crypto.PublicKey, error) {
 	case *ecdsa.PublicKey:
 		return t, nil
 	case ed25519.PublicKey:
+		return t, nil
+	case *mldsa.PublicKey:
 		return t, nil
 	default:
 		return nil, fmt.Errorf("unknown key type %T", t)

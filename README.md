@@ -36,6 +36,8 @@ func main() {
 }
 ```
 
+For ML-DSA keys, pass the full message to `Sign` instead of a digest.
+
 For more examples, please see the [package godoc][godoc].
 
 [cloud-kms]: https://cloud.google.com/kms
